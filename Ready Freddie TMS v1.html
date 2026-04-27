@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ready Freddie TMS — Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Recharts removed — using inline SVG chart -->
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body,#root{height:100%;overflow:hidden}
+body{font-family:'Manrope',sans-serif;background:#F7F7F8;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#D1D5DB;border-radius:99px}
+.leaflet-popup-content-wrapper{border-radius:12px!important;box-shadow:0 8px 24px rgba(0,0,0,.15)!important;font-family:'Manrope',sans-serif!important}
+.leaflet-popup-tip-container,.leaflet-control-attribution{display:none!important}
+input:focus,select:focus,textarea:focus{border-color:#C8102E!important;box-shadow:0 0 0 3px rgba(200,16,46,.08)!important;outline:none}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(1.4)}}
+</style>
+<template id="__bundler_thumbnail">
+<svg viewBox="0 0 80 56" xmlns="http://www.w3.org/2000/svg">
+<rect width="80" height="56" fill="#1A1A1A"/><rect x="0" y="0" width="18" height="56" fill="#111"/>
+<rect x="2" y="10" width="14" height="3" rx="1.5" fill="#C8102E"/>
+<rect x="2" y="17" width="10" height="2" rx="1" fill="#333"/><rect x="2" y="22" width="12" height="2" rx="1" fill="#333"/><rect x="2" y="27" width="9" height="2" rx="1" fill="#333"/>
+<rect x="20" y="8" width="17" height="10" rx="2" fill="#C8102E" opacity=".9"/><rect x="40" y="8" width="17" height="10" rx="2" fill="#F2A93B" opacity=".9"/>
+<rect x="20" y="22" width="38" height="28" rx="3" fill="#fff"/>
+<rect x="22" y="27" width="34" height="2" rx="1" fill="#EEE"/><rect x="22" y="32" width="28" height="2" rx="1" fill="#EEE"/><rect x="22" y="37" width="32" height="2" rx="1" fill="#EEE"/>
+</svg>
+</template>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ── COLORS ──────────────────────────────────────────────────────
+const C = {
+  red:'#C8102E', redDark:'#8E0B20', dark:'#1A1A1A', surface:'#2B2B2B',
+  white:'#FFFFFF', light:'#F7F7F8', border:'#E5E5E7',
+  text:'#1A1A1A', muted:'#6B6B6B', gold:'#D4A24C',
+  amber:'#F2A93B', green:'#2E8B57', blue:'#3B82F6', gray:'#9CA3AF',
+};
+
+// ── MOCK DATA ───────────────────────────────────────────────────
+const TT_ADDRS = [
+  "Piarco Int'l Airport, Piarco","Maraval Road, Port of Spain",
+  "Western Main Road, St James","Tragarete Road, Woodbrook",
+  "Queen's Park Savannah, POS","Saddle Road, Maraval",
+  "Long Circular Road, St James","Ariapita Avenue, Woodbrook",
+  "Independence Square, Port of Spain","Churchill Roosevelt Hwy, Arima",
+  "Southern Main Road, Chaguanas","Cipero Street, San Fernando",
+  "Crown Point Airport, Tobago","Hilton Trinidad, St Ann's",
+  "bpTT Headquarters, Port of Spain","Point Lisas Industrial Estate",
+  "Wrightson Road, Port of Spain","Eastern Main Road, Tunapuna",
+  "Diego Martin Main Road","Debe Trace, Debe",
+];
+
+const QUOTES = [
+  {id:'Q-2027',client:'Marcus Williams',phone:'+1 868 771-4432',email:'marcus@gmail.com',type:'Airport Transfer',pickup:"Piarco Int'l Airport, Piarco",dropoff:'Maraval Road, Port of Spain',date:'2026-04-28',time:'14:30',pax:2,luggage:2,vehicle:'Sedan',status:'new',price:null,notes:'Flight BA2471 arriving 14:10'},
+  {id:'Q-2026',client:'Caribbean Events Co.',phone:'+1 868 624-8810',email:'events@caribbean.tt',type:'Event Logistics',pickup:"Hilton Trinidad, St Ann's",dropoff:"Queen's Park Savannah, POS",date:'2026-05-02',time:'18:00',pax:24,luggage:0,vehicle:'25 Seater Bus',status:'priced',price:850,notes:'Corporate gala — multiple pickup points'},
+  {id:'Q-2025',client:'Shell T&T Ltd',phone:'+1 868 636-2000',email:'coordinator@shell.tt',type:'Corporate',pickup:'Point Lisas Industrial Estate',dropoff:"Piarco Int'l Airport",date:'2026-04-29',time:'06:00',pax:4,luggage:4,vehicle:'SUV',status:'accepted',price:320,notes:'Driver on site by 05:45'},
+  {id:'Q-2024',client:'Anika Rampersad',phone:'+1 868 480-2211',email:'anika.r@hotmail.com',type:'Point-to-Point',pickup:'Chaguanas Main Road',dropoff:'Independence Square, Port of Spain',date:'2026-04-27',time:'09:00',pax:1,luggage:1,vehicle:'Sedan',status:'declined',price:180,notes:''},
+  {id:'Q-2023',client:'bpTT',phone:'+1 868 623-2862',email:'travel@bptt.com',type:'Corporate',pickup:'bpTT Headquarters, Port of Spain',dropoff:'Crown Point Airport, Tobago',date:'2026-04-30',time:'07:30',pax:6,luggage:6,vehicle:'SUV',status:'new',price:null,notes:'Executive team — very punctual'},
+  {id:'Q-2022',client:'Natasha Ali',phone:'+1 868 762-9034',email:'natasha@gmail.com',type:'Airport Transfer',pickup:'Western Main Road, St James',dropoff:"Piarco Int'l Airport",date:'2026-04-28',time:'05:45',pax:3,luggage:3,vehicle:'SUV',status:'priced',price:260,notes:'Very early departure'},
+];
+
+const RESERVATIONS = [
+  {id:'R-1048',client:'Shell T&T Ltd',phone:'+1 868 636-2000',driver:'Devon Charles',dId:2,vehicle:'Toyota Fortuner (PBK 5542)',pickup:'Point Lisas Industrial',dropoff:"Piarco Int'l Airport",date:'2026-04-29',time:'06:00',pax:4,status:'confirmed_by_driver',price:320,type:'Corporate'},
+  {id:'R-1047',client:'Sarah Mohammed',phone:'+1 868 480-5541',driver:null,dId:null,vehicle:null,pickup:"Piarco Int'l Airport",dropoff:'Saddle Road, Maraval',date:'2026-04-28',time:'14:30',pax:2,status:'unassigned',price:220,type:'Airport Transfer'},
+  {id:'R-1046',client:'Caribbean Events Co.',phone:'+1 868 624-8810',driver:'Kwesi Lawrence',dId:3,vehicle:'25-Seater (PAD 7731)',pickup:"Hilton Trinidad, St Ann's",dropoff:"Queen's Park Savannah",date:'2026-05-02',time:'18:00',pax:24,status:'assigned',price:850,type:'Event Logistics'},
+  {id:'R-1045',client:'David Hernandez',phone:'+1 868 680-2210',driver:'Freddie Joseph',dId:1,vehicle:'Honda Pilot (PBG 3341)',pickup:'Ariapita Avenue, Woodbrook',dropoff:"Piarco Int'l Airport",date:'2026-04-27',time:'08:00',pax:3,status:'in_progress',price:280,type:'Airport Transfer'},
+  {id:'R-1044',client:'bpTT',phone:'+1 868 623-2862',driver:'Priya Ramsaran',dId:4,vehicle:'Toyota Corolla (PAA 1199)',pickup:'bpTT HQ, Port of Spain',dropoff:'Crown Point Airport, Tobago',date:'2026-04-27',time:'07:30',pax:6,status:'completed',price:780,type:'Corporate'},
+];
+
+const DRIVERS = [
+  {id:1,name:'Freddie Joseph',initials:'FJ',phone:'+1 868 497-6115',vehicle:'Honda Pilot',plate:'PBG 3341',type:'SUV',status:'on_trip',lat:10.6418,lng:-61.469,trips:142,rating:4.9,trip:'R-1045'},
+  {id:2,name:'Devon Charles',initials:'DC',phone:'+1 868 712-4821',vehicle:'Toyota Fortuner',plate:'PBK 5542',type:'SUV',status:'available',lat:10.5954,lng:-61.3375,trips:98,rating:4.8,trip:null},
+  {id:3,name:'Kwesi Lawrence',initials:'KL',phone:'+1 868 683-2210',vehicle:'Nissan NV350 Bus',plate:'PAD 7731',type:'25 Seater',status:'available',lat:10.628,lng:-61.51,trips:67,rating:4.7,trip:null},
+  {id:4,name:'Priya Ramsaran',initials:'PR',phone:'+1 868 764-9901',vehicle:'Toyota Corolla',plate:'PAA 1199',type:'Sedan',status:'offline',lat:10.2784,lng:-61.4685,trips:55,rating:4.9,trip:null},
+];
+
+const CHART_DATA = [
+  {day:'Mon',trips:6},{day:'Tue',trips:8},{day:'Wed',trips:5},
+  {day:'Thu',trips:11},{day:'Fri',trips:9},{day:'Sat',trips:14},{day:'Sun',trips:7},
+];
+
+// ── SHARED UI ───────────────────────────────────────────────────
+const BADGE_CFG = {
+  new:{label:'New',bg:'#FEE2E2',col:'#C8102E',dot:'#C8102E'},
+  priced:{label:'Priced',bg:'#DBEAFE',col:'#1D4ED8',dot:'#3B82F6'},
+  accepted:{label:'Accepted',bg:'#D1FAE5',col:'#065F46',dot:'#2E8B57'},
+  declined:{label:'Declined',bg:'#F3F4F6',col:'#6B7280',dot:'#9CA3AF'},
+  unassigned:{label:'Unassigned',bg:'#FEE2E2',col:'#C8102E',dot:'#C8102E'},
+  assigned:{label:'Assigned',bg:'#DBEAFE',col:'#1D4ED8',dot:'#3B82F6'},
+  confirmed_by_driver:{label:'Confirmed',bg:'#EDE9FE',col:'#5B21B6',dot:'#7C3AED'},
+  in_progress:{label:'In Progress',bg:'#FEF3C7',col:'#92400E',dot:'#F2A93B'},
+  completed:{label:'Completed',bg:'#D1FAE5',col:'#065F46',dot:'#2E8B57'},
+  cancelled:{label:'Cancelled',bg:'#F3F4F6',col:'#6B7280',dot:'#9CA3AF'},
+  on_trip:{label:'On Trip',bg:'#FEF3C7',col:'#92400E',dot:'#F2A93B'},
+  available:{label:'Available',bg:'#D1FAE5',col:'#065F46',dot:'#2E8B57'},
+  offline:{label:'Offline',bg:'#F3F4F6',col:'#6B7280',dot:'#9CA3AF'},
+};
+function Badge({status}) {
+  const b = BADGE_CFG[status] || BADGE_CFG.new;
+  return <span style={{display:'inline-flex',alignItems:'center',gap:5,padding:'3px 10px',borderRadius:99,fontSize:12,fontWeight:600,background:b.bg,color:b.col}}>
+    <span style={{width:6,height:6,borderRadius:'50%',background:b.dot,flexShrink:0}}/>
+    {b.label}
+  </span>;
+}
+
+function Btn({children,variant='primary',size='md',onClick,disabled,style,icon}) {
+  const [hov, setHov] = useState(false);
+  const base={display:'inline-flex',alignItems:'center',gap:6,fontFamily:'Manrope,sans-serif',fontWeight:600,
+    cursor:disabled?'not-allowed':'pointer',border:'none',borderRadius:8,transition:'all .15s',
+    opacity:disabled?.5:1,fontSize:size==='sm'?13:14,padding:size==='sm'?'6px 14px':'10px 20px'};
+  const variants={
+    primary:{background:hov&&!disabled?C.redDark:C.red,color:'#fff'},
+    secondary:{background:hov&&!disabled?'#F3F4F6':'#fff',color:C.text,border:`1px solid ${C.border}`},
+    ghost:{background:'transparent',color:C.muted},
+    whatsapp:{background:hov?'#1EBE5A':'#25D366',color:'#fff'},
+    danger:{background:'#FEE2E2',color:'#C8102E'},
+  };
+  return <button onClick={onClick} disabled={disabled} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
+    style={{...base,...variants[variant],...style}}>
+    {icon&&<span style={{display:'flex',alignItems:'center'}}>{icon}</span>}
+    {children}
+  </button>;
+}
+
+function Card({children,style,onClick}) {
+  const [hov,setHov]=useState(false);
+  return <div onClick={onClick} onMouseEnter={()=>onClick&&setHov(true)} onMouseLeave={()=>setHov(false)}
+    style={{background:'#fff',borderRadius:12,border:`1px solid ${C.border}`,
+      boxShadow:hov?'0 4px 16px rgba(0,0,0,.08)':'0 1px 4px rgba(0,0,0,.04)',
+      transition:'box-shadow .2s',cursor:onClick?'pointer':'default',...style}}>
+    {children}
+  </div>;
+}
+
+function Modal({isOpen,onClose,title,children,width=560}) {
+  if(!isOpen) return null;
+  return <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.45)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:24}} onClick={onClose}>
+    <div onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:16,width:'100%',maxWidth:width,maxHeight:'90vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,.2)'}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'20px 24px',borderBottom:`1px solid ${C.border}`}}>
+        <span style={{fontSize:17,fontWeight:700}}>{title}</span>
+        <button onClick={onClose} style={{background:'none',border:'none',cursor:'pointer',padding:6,borderRadius:6,color:C.muted,display:'flex'}}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div style={{padding:24}}>{children}</div>
+    </div>
+  </div>;
+}
+
+function Input({label,value,onChange,placeholder,type='text',prefix,style}) {
+  return <div style={{display:'flex',flexDirection:'column',gap:6,...style}}>
+    {label&&<label style={{fontSize:12,fontWeight:600,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em'}}>{label}</label>}
+    <div style={{position:'relative',display:'flex',alignItems:'center'}}>
+      {prefix&&<span style={{position:'absolute',left:12,color:C.muted,fontSize:14}}>{prefix}</span>}
+      <input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+        style={{width:'100%',padding:prefix?'10px 12px 10px 32px':'10px 12px',border:`1px solid ${C.border}`,borderRadius:8,fontSize:14,fontFamily:'Manrope,sans-serif',color:C.text,background:'#fff'}}/>
+    </div>
+  </div>;
+}
+
+function Select({label,value,onChange,options,style}) {
+  return <div style={{display:'flex',flexDirection:'column',gap:6,...style}}>
+    {label&&<label style={{fontSize:12,fontWeight:600,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em'}}>{label}</label>}
+    <select value={value} onChange={e=>onChange(e.target.value)}
+      style={{width:'100%',padding:'10px 12px',border:`1px solid ${C.border}`,borderRadius:8,fontSize:14,fontFamily:'Manrope,sans-serif',color:C.text,background:'#fff',cursor:'pointer'}}>
+      {options.map(o=><option key={o.value||o} value={o.value||o}>{o.label||o}</option>)}
+    </select>
+  </div>;
+}
+
+// SVG nav icons
+function NI({type,size=18}) {
+  const s={width:size,height:size,stroke:'currentColor',fill:'none',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'};
+  const i={
+    grid:<svg viewBox="0 0 24 24" {...s}><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
+    file:<svg viewBox="0 0 24 24" {...s}><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>,
+    calendar:<svg viewBox="0 0 24 24" {...s}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+    map:<svg viewBox="0 0 24 24" {...s}><polygon points="1,6 1,22 8,18 16,22 23,18 23,2 16,6 8,2"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>,
+    users:<svg viewBox="0 0 24 24" {...s}><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>,
+    car:<svg viewBox="0 0 24 24" {...s}><path d="M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v9a2 2 0 01-2 2h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>,
+    user:<svg viewBox="0 0 24 24" {...s}><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+    dollar:<svg viewBox="0 0 24 24" {...s}><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>,
+    phone:<svg viewBox="0 0 24 24" {...s}><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>,
+    settings:<svg viewBox="0 0 24 24" {...s}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>,
+    bell:<svg viewBox="0 0 24 24" {...s}><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>,
+  };
+  return i[type]||null;
+}
+
+const WA_ICON=<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.562 4.117 1.539 5.849L.057 23.882l6.198-1.626A11.93 11.93 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.784 9.784 0 01-5.116-1.44l-.367-.218-3.798.996 1.012-3.701-.24-.38A9.786 9.786 0 012.182 12c0-5.413 4.405-9.818 9.818-9.818 5.413 0 9.818 4.405 9.818 9.818 0 5.413-4.405 9.818-9.818 9.818z"/></svg>;
+
+// ── SIDEBAR ─────────────────────────────────────────────────────
+const NAV=[
+  {id:'dashboard',label:'Dashboard',icon:'grid'},
+  {id:'quotes',label:'Quotes',icon:'file',badge:2},
+  {id:'reservations',label:'Reservations',icon:'calendar'},
+  {id:'tracking',label:'Driver Tracking',icon:'map'},
+  {id:'drivers',label:'Drivers',icon:'users'},
+  {id:'vehicles',label:'Vehicles',icon:'car'},
+  {id:'customers',label:'Customers',icon:'user'},
+  {id:'finance',label:'Finance',icon:'dollar'},
+];
+
+function Sidebar({cur,go}) {
+  return <div style={{width:240,flexShrink:0,background:C.dark,height:'100vh',display:'flex',flexDirection:'column',position:'sticky',top:0,overflowY:'auto'}}>
+    <div style={{padding:'20px 20px 16px',borderBottom:'1px solid rgba(255,255,255,.08)'}}>
+      <div style={{display:'flex',alignItems:'center',gap:10}}>
+        <div style={{width:36,height:36,background:C.red,borderRadius:8,display:'flex',alignItems:'center',justifyContent:'center',fontWeight:800,color:'#fff',fontSize:13}}>RF</div>
+        <div>
+          <div style={{color:'#fff',fontSize:14,fontWeight:700,lineHeight:1.2}}>Ready Freddie</div>
+          <div style={{color:'rgba(255,255,255,.4)',fontSize:11}}>Transport TMS</div>
+        </div>
+      </div>
+    </div>
+    <nav style={{flex:1,padding:'12px 10px 8px'}}>
+      <div style={{fontSize:10,fontWeight:700,color:'rgba(255,255,255,.3)',letterSpacing:'.1em',textTransform:'uppercase',padding:'4px 8px 8px'}}>Operations</div>
+      {NAV.map(item=>{
+        const active=cur===item.id||(item.id==='quotes'&&cur==='quote-detail');
+        return <button key={item.id} onClick={()=>go(item.id)} style={{
+          width:'100%',display:'flex',alignItems:'center',gap:10,padding:'9px 12px',borderRadius:8,
+          border:`none`,cursor:'pointer',marginBottom:2,transition:'all .15s',textAlign:'left',
+          background:active?`${C.red}22`:'transparent',
+          color:active?C.red:'rgba(255,255,255,.6)',
+          fontFamily:'Manrope,sans-serif',fontSize:13.5,fontWeight:active?600:500,
+          borderLeft:active?`3px solid ${C.red}`:'3px solid transparent',
+        }}>
+          <NI type={item.icon} size={16}/><span style={{flex:1}}>{item.label}</span>
+          {item.badge&&<span style={{background:C.red,color:'#fff',fontSize:10,fontWeight:700,padding:'1px 6px',borderRadius:99}}>{item.badge}</span>}
+        </button>;
+      })}
+      <div style={{height:1,background:'rgba(255,255,255,.08)',margin:'12px 0'}}/>
+      <div style={{fontSize:10,fontWeight:700,color:'rgba(255,255,255,.3)',letterSpacing:'.1em',textTransform:'uppercase',padding:'4px 8px 8px'}}>Customer Preview</div>
+      {[{id:'customer-booking',label:'Booking Form'},{id:'customer-quote',label:'Quote Accept'}].map(item=>{
+        const active=cur===item.id;
+        return <button key={item.id} onClick={()=>go(item.id)} style={{
+          width:'100%',display:'flex',alignItems:'center',gap:10,padding:'9px 12px',borderRadius:8,
+          border:'none',cursor:'pointer',marginBottom:2,transition:'all .15s',textAlign:'left',
+          background:active?'rgba(212,162,76,.15)':'transparent',
+          color:active?C.gold:'rgba(255,255,255,.6)',
+          fontFamily:'Manrope,sans-serif',fontSize:13.5,fontWeight:active?600:500,
+          borderLeft:active?`3px solid ${C.gold}`:'3px solid transparent',
+        }}>
+          <NI type="phone" size={16}/><span style={{flex:1}}>{item.label}</span>
+          <span style={{fontSize:10,background:'rgba(212,162,76,.2)',color:C.gold,padding:'1px 6px',borderRadius:4,fontWeight:600}}>📱</span>
+        </button>;
+      })}
+    </nav>
+    <div style={{padding:'12px 10px 16px',borderTop:'1px solid rgba(255,255,255,.08)'}}>
+      <button onClick={()=>go('settings')} style={{width:'100%',display:'flex',alignItems:'center',gap:10,padding:'9px 12px',borderRadius:8,border:'none',cursor:'pointer',background:'transparent',color:'rgba(255,255,255,.5)',fontFamily:'Manrope,sans-serif',fontSize:13.5,fontWeight:500,textAlign:'left'}}>
+        <NI type="settings" size={16}/>Settings
+      </button>
+      <div style={{display:'flex',alignItems:'center',gap:10,padding:'10px 12px',marginTop:4}}>
+        <div style={{width:32,height:32,borderRadius:'50%',background:C.red,display:'flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:700,color:'#fff',flexShrink:0}}>KJ</div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{color:'#fff',fontSize:12.5,fontWeight:600}}>Keifer Joseph</div>
+          <div style={{color:'rgba(255,255,255,.4)',fontSize:11}}>Admin · Owner</div>
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+function TopBar({title,subtitle,actions}) {
+  return <div style={{height:64,background:'#fff',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',padding:'0 28px',gap:16,flexShrink:0}}>
+    <div style={{flex:1}}>
+      <div style={{fontSize:18,fontWeight:700}}>{title}</div>
+      {subtitle&&<div style={{fontSize:12,color:C.muted}}>{subtitle}</div>}
+    </div>
+    <div style={{display:'flex',alignItems:'center',gap:8}}>
+      {actions}
+      <button style={{position:'relative',background:'none',border:`1px solid ${C.border}`,borderRadius:8,padding:8,cursor:'pointer',color:C.muted,display:'flex'}}>
+        <NI type="bell" size={16}/>
+        <span style={{position:'absolute',top:6,right:6,width:7,height:7,background:C.red,borderRadius:'50%',border:'2px solid #fff'}}/>
+      </button>
+    </div>
+  </div>;
+}
+
+// ── DASHBOARD ───────────────────────────────────────────────────
+function SVGAreaChart({data,color}) {
+  const W=460,H=160,pad={t:10,r:10,b:30,l:36};
+  const iW=W-pad.l-pad.r, iH=H-pad.t-pad.b;
+  const maxV=Math.max(...data.map(d=>d.trips));
+  const pts=data.map((d,i)=>({
+    x:pad.l+i*(iW/(data.length-1)),
+    y:pad.t+iH-(d.trips/maxV)*iH,
+    val:d.trips,day:d.day
+  }));
+  const linePath=pts.map((p,i)=>`${i===0?'M':'L'}${p.x},${p.y}`).join(' ');
+  const areaPath=`${linePath} L${pts[pts.length-1].x},${pad.t+iH} L${pts[0].x},${pad.t+iH} Z`;
+  const [hover,setHover]=useState(null);
+  return <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible'}}>
+    <defs>
+      <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="5%" stopColor={color} stopOpacity=".18"/>
+        <stop offset="95%" stopColor={color} stopOpacity="0"/>
+      </linearGradient>
+    </defs>
+    {/* grid lines */}
+    {[0,.25,.5,.75,1].map(f=>{
+      const y=pad.t+iH*(1-f);
+      return <g key={f}>
+        <line x1={pad.l} y1={y} x2={W-pad.r} y2={y} stroke="#F0F0F0" strokeWidth="1"/>
+        <text x={pad.l-6} y={y+4} textAnchor="end" fontSize="11" fill="#9CA3AF">{Math.round(maxV*f)}</text>
+      </g>;
+    })}
+    {/* area + line */}
+    <path d={areaPath} fill="url(#ag)"/>
+    <path d={linePath} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round"/>
+    {/* dots + labels */}
+    {pts.map((p,i)=><g key={i}>
+      <text x={p.x} y={H-6} textAnchor="middle" fontSize="11" fill="#9CA3AF">{p.day}</text>
+      <circle cx={p.x} cy={p.y} r={hover===i?6:4} fill={color} stroke="#fff" strokeWidth="2"
+        onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)} style={{cursor:'default'}}/>
+      {hover===i&&<>
+        <rect x={p.x-22} y={p.y-28} width={44} height={20} rx={4} fill={C.dark}/>
+        <text x={p.x} y={p.y-14} textAnchor="middle" fontSize="11" fill="#fff" fontWeight="700">{p.val} trips</text>
+      </>}
+    </g>)}
+  </svg>;
+}
+
+function Dashboard({go}) {
+  const kpis=[
+    {label:"Today's Trips",val:8,sub:'3 in progress',icon:'car',col:C.red},
+    {label:'Pending Quotes',val:2,sub:'Awaiting pricing',icon:'file',col:C.amber},
+    {label:'Active Drivers',val:3,sub:'1 on trip',icon:'users',col:C.blue},
+    {label:'Revenue (TTD)',val:'$14,280',sub:'This week',icon:'dollar',col:C.green},
+  ];
+  return <div style={{padding:28,display:'flex',flexDirection:'column',gap:24,overflowY:'auto'}}>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:16}}>
+      {kpis.map((k,i)=><Card key={i} style={{padding:20}}>
+        <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between'}}>
+          <div>
+            <div style={{fontSize:12,fontWeight:600,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>{k.label}</div>
+            <div style={{fontSize:28,fontWeight:800,lineHeight:1}}>{k.val}</div>
+            <div style={{fontSize:12,color:C.muted,marginTop:4}}>{k.sub}</div>
+          </div>
+          <div style={{width:40,height:40,borderRadius:10,background:`${k.col}18`,display:'flex',alignItems:'center',justifyContent:'center',color:k.col,flexShrink:0}}>
+            <NI type={k.icon} size={18}/>
+          </div>
+        </div>
+      </Card>)}
+    </div>
+    <div style={{display:'grid',gridTemplateColumns:'1fr 370px',gap:20}}>
+      <Card style={{padding:20}}>
+        <div style={{fontSize:15,fontWeight:700,marginBottom:4}}>Trips This Week</div>
+        <div style={{fontSize:12,color:C.muted,marginBottom:20}}>Daily completed trips · Apr 21–27</div>
+        <SVGAreaChart data={CHART_DATA} color={C.red}/>
+      </Card>
+      <Card style={{padding:20}}>
+        <div style={{fontSize:15,fontWeight:700,marginBottom:4}}>Today's Schedule</div>
+        <div style={{fontSize:12,color:C.muted,marginBottom:16}}>Mon Apr 27, 2026</div>
+        <div style={{display:'flex',flexDirection:'column',gap:10}}>
+          {[{t:'07:30',cl:'bpTT',rt:'POS → Crown Point',dr:'Priya R.',st:'completed'},
+            {t:'08:00',cl:'D. Hernandez',rt:'Woodbrook → Airport',dr:'Freddie J.',st:'in_progress'},
+            {t:'14:30',cl:'Sarah Mohammed',rt:'Airport → Maraval',dr:'— Unassigned',st:'unassigned'}
+          ].map((x,i)=><div key={i} style={{display:'flex',gap:12,alignItems:'flex-start'}}>
+            <div style={{fontSize:12,fontWeight:700,color:C.muted,width:38,flexShrink:0,paddingTop:2}}>{x.t}</div>
+            <div style={{flex:1,padding:'9px 12px',borderRadius:8,
+              background:x.st==='unassigned'?'#FEE2E2':x.st==='in_progress'?'#FEF3C7':C.light,
+              borderLeft:`3px solid ${x.st==='unassigned'?C.red:x.st==='in_progress'?C.amber:'#BBF7D0'}`}}>
+              <div style={{fontSize:13,fontWeight:600}}>{x.cl}</div>
+              <div style={{fontSize:11,color:C.muted,marginTop:1}}>{x.rt}</div>
+              <div style={{fontSize:11,color:C.muted,marginTop:1}}>{x.dr}</div>
+            </div>
+          </div>)}
+        </div>
+      </Card>
+    </div>
+    <Card>
+      <div style={{padding:'16px 20px',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+        <div style={{fontSize:15,fontWeight:700}}>Recent Quotes</div>
+        <Btn variant="ghost" size="sm" onClick={()=>go('quotes')} style={{color:C.red}}>View all →</Btn>
+      </div>
+      <div style={{overflowX:'auto'}}>
+        <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+          <thead><tr style={{background:C.light}}>
+            {['Quote #','Client','Type','Route','Date','Status',''].map(h=><th key={h} style={{padding:'10px 16px',textAlign:'left',fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',whiteSpace:'nowrap'}}>{h}</th>)}
+          </tr></thead>
+          <tbody>{QUOTES.slice(0,5).map((q,i)=><tr key={q.id} style={{borderTop:`1px solid ${C.border}`,background:i%2===0?'#fff':C.light}}>
+            <td style={{padding:'12px 16px',fontWeight:700,color:C.red}}>{q.id}</td>
+            <td style={{padding:'12px 16px',fontWeight:600}}>{q.client}</td>
+            <td style={{padding:'12px 16px',color:C.muted}}>{q.type}</td>
+            <td style={{padding:'12px 16px',color:C.muted,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{q.pickup.split(',')[0]} → {q.dropoff.split(',')[0]}</td>
+            <td style={{padding:'12px 16px',whiteSpace:'nowrap',color:C.muted}}>{q.date}</td>
+            <td style={{padding:'12px 16px'}}><Badge status={q.status}/></td>
+            <td style={{padding:'12px 16px'}}><button onClick={()=>go('quotes')} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:6,padding:'4px 10px',fontSize:12,cursor:'pointer',color:C.muted,fontFamily:'Manrope,sans-serif'}}>View</button></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </Card>
+  </div>;
+}
+
+// ── QUOTES ──────────────────────────────────────────────────────
+function Quotes() {
+  const [search,setSearch]=useState('');
+  const [flt,setFlt]=useState('all');
+  const [sel,setSel]=useState(null);
+  const [panelOpen,setPanelOpen]=useState(false);
+  const [price,setPrice]=useState('');
+  const [notes,setNotes]=useState('');
+  const [quotes,setQuotes]=useState(QUOTES);
+  const [sent,setSent]=useState(false);
+  const [newOpen,setNewOpen]=useState(false);
+
+  const filtered=quotes.filter(q=>(flt==='all'||q.status===flt)&&(!search||q.client.toLowerCase().includes(search.toLowerCase())||q.id.toLowerCase().includes(search.toLowerCase())));
+
+  const open=q=>{setSel(q);setPanelOpen(true);setPrice(q.price||'');setNotes('');setSent(false)};
+  const send=()=>{if(!price)return;setQuotes(p=>p.map(q=>q.id===sel.id?{...q,status:'priced',price:parseFloat(price)}:q));setSent(true)};
+
+  return <div style={{display:'flex',flex:1,overflow:'hidden'}}>
+    <div style={{flex:1,overflow:'auto',padding:28}}>
+      <div style={{display:'flex',gap:12,marginBottom:20,alignItems:'center',flexWrap:'wrap'}}>
+        <div style={{position:'relative',flex:1,minWidth:200}}>
+          <span style={{position:'absolute',left:11,top:'50%',transform:'translateY(-50%)',color:C.muted}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></span>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search quotes, clients…" style={{width:'100%',padding:'9px 12px 9px 34px',border:`1px solid ${C.border}`,borderRadius:8,fontSize:13,fontFamily:'Manrope,sans-serif'}}/>
+        </div>
+        <div style={{display:'flex',gap:6}}>
+          {['all','new','priced','accepted','declined'].map(s=><button key={s} onClick={()=>setFlt(s)} style={{padding:'7px 14px',borderRadius:8,border:`1px solid ${flt===s?C.red:C.border}`,background:flt===s?`${C.red}10`:'#fff',color:flt===s?C.red:C.muted,fontSize:12,fontWeight:600,cursor:'pointer',fontFamily:'Manrope,sans-serif',textTransform:'capitalize'}}>{s==='all'?'All':s.charAt(0).toUpperCase()+s.slice(1)}</button>)}
+        </div>
+        <Btn onClick={()=>setNewOpen(true)} icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14"/></svg>}>New Quote</Btn>
+      </div>
+      <Card>
+        <div style={{overflowX:'auto'}}>
+          <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+            <thead><tr style={{background:C.light}}>
+              {['Quote #','Client','Type','Pickup → Drop-off','Date','Pax','Vehicle','Price TTD','Status',''].map(h=><th key={h} style={{padding:'11px 14px',textAlign:'left',fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',whiteSpace:'nowrap'}}>{h}</th>)}
+            </tr></thead>
+            <tbody>{filtered.map((q,i)=><tr key={q.id} onClick={()=>open(q)}
+              style={{borderTop:`1px solid ${C.border}`,background:'#fff',cursor:'pointer'}}
+              onMouseEnter={e=>e.currentTarget.style.background=C.light}
+              onMouseLeave={e=>e.currentTarget.style.background='#fff'}>
+              <td style={{padding:'12px 14px',fontWeight:700,color:C.red,whiteSpace:'nowrap'}}>{q.id}</td>
+              <td style={{padding:'12px 14px'}}>
+                <div style={{fontWeight:600}}>{q.client}</div>
+                <div style={{fontSize:11,color:'#25D366',display:'flex',alignItems:'center',gap:3,marginTop:2,fontWeight:600}}>
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.562 4.117 1.539 5.849L.057 23.882l6.198-1.626A11.93 11.93 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg>
+                  WhatsApp
+                </div>
+              </td>
+              <td style={{padding:'12px 14px',color:C.muted,whiteSpace:'nowrap'}}>{q.type}</td>
+              <td style={{padding:'12px 14px',maxWidth:200}}>
+                <div style={{fontSize:12,color:C.muted,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}><span style={{color:C.red}}>↑</span> {q.pickup}</div>
+                <div style={{fontSize:12,color:C.muted,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginTop:2}}><span style={{color:C.blue}}>↓</span> {q.dropoff}</div>
+              </td>
+              <td style={{padding:'12px 14px',whiteSpace:'nowrap',color:C.muted}}>{q.date} {q.time}</td>
+              <td style={{padding:'12px 14px',textAlign:'center'}}>{q.pax}</td>
+              <td style={{padding:'12px 14px',color:C.muted,whiteSpace:'nowrap'}}>{q.vehicle}</td>
+              <td style={{padding:'12px 14px',fontWeight:700}}>{q.price?`$${q.price}`:<span style={{color:C.muted,fontStyle:'italic',fontWeight:400}}>Not set</span>}</td>
+              <td style={{padding:'12px 14px'}}><Badge status={q.status}/></td>
+              <td style={{padding:'12px 14px'}}><Btn variant="secondary" size="sm" onClick={e=>{e.stopPropagation();open(q)}}>{q.status==='new'?'Set Price':'View'}</Btn></td>
+            </tr>)}
+            {!filtered.length&&<tr><td colSpan={10} style={{padding:'40px 0',textAlign:'center',color:C.muted}}>No quotes found</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+
+    {/* Pricing side panel */}
+    {panelOpen&&sel&&<div style={{width:420,flexShrink:0,background:'#fff',borderLeft:`1px solid ${C.border}`,height:'100%',overflowY:'auto',display:'flex',flexDirection:'column'}}>
+      <div style={{padding:'16px 20px',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+        <div><div style={{fontSize:16,fontWeight:700,marginBottom:4}}>Quote {sel.id}</div><Badge status={sel.status}/></div>
+        <button onClick={()=>setPanelOpen(false)} style={{background:'none',border:'none',cursor:'pointer',color:C.muted,padding:4}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div style={{padding:20,flex:1,display:'flex',flexDirection:'column',gap:14}}>
+        <div style={{background:C.light,borderRadius:10,padding:14}}>
+          <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>Client</div>
+          <div style={{fontWeight:700,fontSize:15}}>{sel.client}</div>
+          <div style={{fontSize:12,color:C.muted,marginTop:4}}>📞 {sel.phone} &nbsp; ✉️ {sel.email}</div>
+        </div>
+        <div style={{background:C.light,borderRadius:10,padding:14}}>
+          <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:10}}>Trip Details</div>
+          <div style={{fontSize:13,display:'flex',flexDirection:'column',gap:6}}>
+            <div style={{display:'flex',gap:8}}><span style={{color:C.red}}>●</span><div><div style={{fontSize:10,color:C.muted,fontWeight:700}}>PICKUP</div><div style={{fontWeight:600}}>{sel.pickup}</div></div></div>
+            <div style={{width:1,height:12,background:C.border,marginLeft:5}}/>
+            <div style={{display:'flex',gap:8}}><span style={{color:C.blue}}>●</span><div><div style={{fontSize:10,color:C.muted,fontWeight:700}}>DROP-OFF</div><div style={{fontWeight:600}}>{sel.dropoff}</div></div></div>
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginTop:12,fontSize:12}}>
+            {[['Date',`${sel.date} ${sel.time}`],['Type',sel.type],['Passengers',sel.pax],['Vehicle',sel.vehicle]].map(([k,v])=><div key={k}><div style={{color:C.muted,fontSize:10,fontWeight:700,textTransform:'uppercase'}}>{k}</div><div style={{fontWeight:600,marginTop:2}}>{v}</div></div>)}
+          </div>
+          {sel.notes&&<div style={{marginTop:10,padding:'8px 10px',background:'#FEF3C7',borderRadius:6,fontSize:12,borderLeft:'3px solid #F2A93B'}}><strong>Note:</strong> {sel.notes}</div>}
+        </div>
+        {sel.status==='accepted'&&<div style={{background:'#D1FAE5',borderRadius:10,padding:14,display:'flex',gap:10,alignItems:'center'}}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E8B57" strokeWidth="2.5"><polyline points="20,6 9,17 4,12"/></svg>
+          <div><div style={{fontWeight:700,color:'#065F46'}}>Quote Accepted · TTD ${sel.price}</div></div>
+        </div>}
+        {sel.status!=='accepted'&&sel.status!=='declined'&&<>
+          <div style={{border:`1px solid ${C.border}`,borderRadius:10,padding:14}}>
+            <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:10}}>Set Price</div>
+            <Input label="Price (TTD $)" value={price} onChange={setPrice} type="number" placeholder="0.00" prefix="$" style={{marginBottom:10}}/>
+            <Input label="Notes to client" value={notes} onChange={setNotes} placeholder="Includes tolls, etc."/>
+          </div>
+          {sent&&<div style={{background:'#D1FAE5',borderRadius:10,padding:14,display:'flex',gap:10,alignItems:'center'}}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E8B57" strokeWidth="2.5"><polyline points="20,6 9,17 4,12"/></svg>
+            <div style={{fontWeight:700,color:'#065F46'}}>Sent via WhatsApp & Email!</div>
+          </div>}
+        </>}
+      </div>
+      {sel.status!=='accepted'&&sel.status!=='declined'&&!sent&&<div style={{padding:'14px 20px',borderTop:`1px solid ${C.border}`,display:'flex',flexDirection:'column',gap:8}}>
+        <div style={{fontSize:11,color:C.muted,marginBottom:4}}>Send quote to client via:</div>
+        <div style={{display:'flex',gap:8}}>
+          <Btn variant="whatsapp" style={{flex:1,justifyContent:'center'}} onClick={send} disabled={!price} icon={WA_ICON}>WhatsApp</Btn>
+          <Btn variant="secondary" style={{flex:1,justifyContent:'center'}} onClick={send} disabled={!price} icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>}>Email</Btn>
+        </div>
+      </div>}
+    </div>}
+
+    {/* New Quote modal */}
+    <NewQuoteModal isOpen={newOpen} onClose={()=>setNewOpen(false)}/>
+  </div>;
+}
+
+function NewQuoteModal({isOpen,onClose}) {
+  const [form,setForm]=useState({client:'',phone:'',email:'',type:'Airport Transfer',pickup:'',dropoff:'',date:'',time:'',pax:'1',vehicle:'Sedan',notes:''});
+  const [pSugg,setPSugg]=useState([]);
+  const [dSugg,setDSugg]=useState([]);
+  const f=(k,v)=>setForm(p=>({...p,[k]:v}));
+  const suggest=(v,set)=>set(v.length>1?TT_ADDRS.filter(a=>a.toLowerCase().includes(v.toLowerCase())).slice(0,5):[]);
+  const ttBadge=<span style={{background:'#D1FAE5',color:'#065F46',fontSize:10,fontWeight:700,padding:'2px 7px',borderRadius:4,marginLeft:6}}>🇹🇹 TT only</span>;
+  const addrInput=(key,label,val,sugg,set)=><div>
+    <div style={{fontSize:12,fontWeight:600,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:6,display:'flex',alignItems:'center'}}>{label}{ttBadge}</div>
+    <div style={{position:'relative'}}>
+      <input value={val} onChange={e=>{f(key,e.target.value);suggest(e.target.value,set)}} placeholder="Type address…"
+        style={{width:'100%',padding:'10px 12px',border:`1px solid ${C.border}`,borderRadius:8,fontSize:14,fontFamily:'Manrope,sans-serif'}}/>
+      {sugg.length>0&&<div style={{position:'absolute',top:'100%',left:0,right:0,background:'#fff',border:`1px solid ${C.border}`,borderRadius:8,boxShadow:'0 8px 24px rgba(0,0,0,.1)',zIndex:100,marginTop:4}}>
+        {sugg.map(a=><div key={a} onClick={()=>{f(key,a);set([])}}
+          style={{padding:'10px 14px',fontSize:13,cursor:'pointer',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',gap:8}}
+          onMouseEnter={e=>e.currentTarget.style.background=C.light} onMouseLeave={e=>e.currentTarget.style.background='#fff'}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={key==='pickup'?C.red:C.blue} strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>{a}
+        </div>)}
+      </div>}
+    </div>
+  </div>;
+
+  return <Modal isOpen={isOpen} onClose={onClose} title="New Quote Request" width={580}>
+    <div style={{display:'flex',flexDirection:'column',gap:14}}>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+        <Input label="Client Name" value={form.client} onChange={v=>f('client',v)} placeholder="Marcus Williams"/>
+        <Input label="WhatsApp / Phone" value={form.phone} onChange={v=>f('phone',v)} placeholder="+1 868 …"/>
+      </div>
+      <Input label="Email" value={form.email} onChange={v=>f('email',v)} placeholder="client@example.com"/>
+      <Select label="Trip Type" value={form.type} onChange={v=>f('type',v)} options={['Airport Transfer','Point-to-Point','Hourly / Multi-stop','Event / Tour','Corporate']}/>
+      {addrInput('pickup','Pickup Location',form.pickup,pSugg,setPSugg)}
+      {addrInput('dropoff','Drop-off Location',form.dropoff,dSugg,setDSugg)}
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr 1fr',gap:12}}>
+        <Input label="Date" value={form.date} onChange={v=>f('date',v)} type="date"/>
+        <Input label="Time" value={form.time} onChange={v=>f('time',v)} type="time"/>
+        <Input label="Passengers" value={form.pax} onChange={v=>f('pax',v)} type="number"/>
+        <Select label="Vehicle" value={form.vehicle} onChange={v=>f('vehicle',v)} options={['Sedan','SUV','Mini-Bus','15 Seater Bus','25 Seater Bus','Boat']}/>
+      </div>
+      <Input label="Notes" value={form.notes} onChange={v=>f('notes',v)} placeholder="Special instructions…"/>
+      <div style={{display:'flex',gap:10,justifyContent:'flex-end',paddingTop:8,borderTop:`1px solid ${C.border}`}}>
+        <Btn variant="secondary" onClick={onClose}>Cancel</Btn>
+        <Btn onClick={onClose}>Create Quote</Btn>
+      </div>
+    </div>
+  </Modal>;
+}
+
+// ── RESERVATIONS ────────────────────────────────────────────────
+function Reservations() {
+  const [tab,setTab]=useState('list');
+  const [assignFor,setAssignFor]=useState(null);
+  const [rsvns,setRsvns]=useState(RESERVATIONS);
+  const [done,setDone]=useState(null);
+  const assign=dId=>{const d=DRIVERS.find(x=>x.id===dId);setRsvns(p=>p.map(r=>r.id===assignFor.id?{...r,driver:d.name,dId:d.id,vehicle:`${d.vehicle} (${d.plate})`,status:'assigned'}:r));setDone(d)};
+  const days=['Mon Apr 27','Tue Apr 28','Wed Apr 29','Thu Apr 30','Fri May 1','Sat May 2','Sun May 3'];
+  const byDay={'Mon Apr 27':rsvns.filter(r=>r.date==='2026-04-27'),'Tue Apr 28':rsvns.filter(r=>r.date==='2026-04-28'),'Wed Apr 29':rsvns.filter(r=>r.date==='2026-04-29'),'Sat May 2':rsvns.filter(r=>r.date==='2026-05-02')};
+
+  return <div style={{padding:28,display:'flex',flexDirection:'column',gap:20,overflowY:'auto'}}>
+    <div style={{display:'flex',gap:4,background:C.light,padding:4,borderRadius:10,width:'fit-content',border:`1px solid ${C.border}`}}>
+      {['list','calendar'].map(t=><button key={t} onClick={()=>setTab(t)} style={{padding:'7px 20px',borderRadius:7,border:'none',cursor:'pointer',background:t===tab?'#fff':'transparent',fontFamily:'Manrope,sans-serif',fontWeight:t===tab?700:500,fontSize:13,color:t===tab?C.text:C.muted,boxShadow:t===tab?'0 1px 4px rgba(0,0,0,.08)':'none',transition:'all .15s'}}>{t==='list'?'☰  List View':'📅  Calendar'}</button>)}
+    </div>
+    {tab==='list'&&<Card><div style={{overflowX:'auto'}}>
+      <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+        <thead><tr style={{background:C.light}}>
+          {['Res #','Client','Type','Route','Date/Time','Pax','Driver','Price TTD','Status',''].map(h=><th key={h} style={{padding:'11px 14px',textAlign:'left',fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',whiteSpace:'nowrap'}}>{h}</th>)}
+        </tr></thead>
+        <tbody>{rsvns.map((r,i)=><tr key={r.id} style={{borderTop:`1px solid ${C.border}`,background:i%2===0?'#fff':C.light}}>
+          <td style={{padding:'12px 14px',fontWeight:700,color:C.red}}>{r.id}</td>
+          <td style={{padding:'12px 14px'}}><div style={{fontWeight:600}}>{r.client}</div><div style={{fontSize:11,color:C.muted}}>{r.phone}</div></td>
+          <td style={{padding:'12px 14px',color:C.muted,whiteSpace:'nowrap'}}>{r.type}</td>
+          <td style={{padding:'12px 14px',maxWidth:180}}><div style={{fontSize:12,color:C.muted,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}><span style={{color:C.red}}>↑</span> {r.pickup}</div><div style={{fontSize:12,color:C.muted,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginTop:2}}><span style={{color:C.blue}}>↓</span> {r.dropoff}</div></td>
+          <td style={{padding:'12px 14px',whiteSpace:'nowrap',color:C.muted}}>{r.date} {r.time}</td>
+          <td style={{padding:'12px 14px',textAlign:'center'}}>{r.pax}</td>
+          <td style={{padding:'12px 14px'}}>{r.driver?<span style={{fontWeight:600,fontSize:12}}>{r.driver}</span>:<span style={{color:C.red,fontWeight:600,fontSize:12}}>Unassigned</span>}</td>
+          <td style={{padding:'12px 14px',fontWeight:700}}>TTD ${r.price}</td>
+          <td style={{padding:'12px 14px'}}><Badge status={r.status}/></td>
+          <td style={{padding:'12px 14px'}}>{(r.status==='unassigned'||r.status==='assigned')&&<Btn variant={r.status==='unassigned'?'primary':'secondary'} size="sm" onClick={()=>{setAssignFor(r);setDone(null)}}>{r.status==='unassigned'?'Assign Driver':'Reassign'}</Btn>}</td>
+        </tr>)}</tbody>
+      </table>
+    </div></Card>}
+    {tab==='calendar'&&<div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:8}}>
+      {days.map(d=><div key={d}>
+        <div style={{fontSize:11,fontWeight:700,textAlign:'center',marginBottom:6,padding:'4px 0',background:d==='Mon Apr 27'?`${C.red}15`:'transparent',borderRadius:6,color:d==='Mon Apr 27'?C.red:C.muted}}>{d}</div>
+        <div style={{display:'flex',flexDirection:'column',gap:6,minHeight:120}}>
+          {(byDay[d]||[]).map(r=><div key={r.id} style={{padding:'8px 10px',borderRadius:8,background:'#fff',border:`1px solid ${C.border}`,borderLeft:`3px solid ${r.status==='unassigned'?C.red:r.status==='in_progress'?C.amber:r.status==='completed'?C.green:C.blue}`,fontSize:11,cursor:'pointer'}}>
+            <div style={{fontWeight:700}}>{r.time}</div><div style={{fontWeight:600,marginTop:1}}>{r.client}</div>
+            <div style={{color:C.muted,marginTop:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.pickup.split(',')[0]}</div>
+            <div style={{marginTop:4}}><Badge status={r.status}/></div>
+          </div>)}
+          {!(byDay[d]||[]).length&&<div style={{height:80,border:`2px dashed ${C.border}`,borderRadius:8,display:'flex',alignItems:'center',justifyContent:'center'}}><span style={{fontSize:11,color:'rgba(107,107,107,.35)'}}>No trips</span></div>}
+        </div>
+      </div>)}
+    </div>}
+
+    <Modal isOpen={!!assignFor} onClose={()=>setAssignFor(null)} title="Assign Driver" width={480}>
+      {assignFor&&!done&&<div>
+        <div style={{background:C.light,borderRadius:8,padding:12,marginBottom:16,fontSize:13}}>
+          <div style={{fontWeight:700}}>{assignFor.id} — {assignFor.client}</div>
+          <div style={{color:C.muted,marginTop:4}}>{assignFor.pickup} → {assignFor.dropoff}</div>
+          <div style={{color:C.muted,marginTop:2}}>{assignFor.date} {assignFor.time} · {assignFor.pax} pax · {assignFor.type}</div>
+        </div>
+        <div style={{fontWeight:700,fontSize:13,marginBottom:10}}>Available Drivers</div>
+        <div style={{display:'flex',flexDirection:'column',gap:8}}>
+          {DRIVERS.filter(d=>d.status!=='on_trip').map(d=><div key={d.id} onClick={()=>assign(d.id)}
+            style={{display:'flex',alignItems:'center',gap:12,padding:'12px 14px',border:`1px solid ${C.border}`,borderRadius:10,cursor:'pointer',transition:'all .15s'}}
+            onMouseEnter={e=>{e.currentTarget.style.background=C.light;e.currentTarget.style.borderColor=C.red}}
+            onMouseLeave={e=>{e.currentTarget.style.background='#fff';e.currentTarget.style.borderColor=C.border}}>
+            <div style={{width:40,height:40,borderRadius:'50%',background:C.red,display:'flex',alignItems:'center',justifyContent:'center',fontSize:13,fontWeight:700,color:'#fff',flexShrink:0}}>{d.initials}</div>
+            <div style={{flex:1}}><div style={{fontWeight:700,fontSize:14}}>{d.name}</div><div style={{fontSize:12,color:C.muted}}>{d.vehicle} · {d.plate} · {d.type}</div><div style={{fontSize:11,color:C.muted,marginTop:2}}>⭐ {d.rating} · {d.trips} trips</div></div>
+            <Badge status={d.status}/>
+          </div>)}
+        </div>
+      </div>}
+      {done&&<div style={{textAlign:'center',padding:'20px 0'}}>
+        <div style={{width:60,height:60,borderRadius:'50%',background:'#D1FAE5',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 12px'}}><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2E8B57" strokeWidth="2.5"><polyline points="20,6 9,17 4,12"/></svg></div>
+        <div style={{fontSize:17,fontWeight:700}}>Driver Assigned!</div>
+        <div style={{fontSize:14,color:C.muted,marginTop:6}}>{done.name} has been assigned and notified via WhatsApp.</div>
+        <div style={{display:'flex',gap:8,justifyContent:'center',marginTop:20}}>
+          <Btn variant="secondary" onClick={()=>setAssignFor(null)}>Close</Btn>
+          <Btn variant="whatsapp" onClick={()=>setAssignFor(null)} icon={WA_ICON}>View in WhatsApp</Btn>
+        </div>
+      </div>}
+    </Modal>
+  </div>;
+}
+
+// ── TRACKING ────────────────────────────────────────────────────
+function Tracking() {
+  const mapRef=useRef(null);
+  const leafMap=useRef(null);
+  const markers=useRef([]);
+  const [selD,setSelD]=useState(null);
+
+  useEffect(()=>{
+    if(!mapRef.current||leafMap.current||typeof L==='undefined') return;
+    const map=L.map(mapRef.current,{zoomControl:true}).setView([10.6918,-61.2225],10);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    leafMap.current=map;
+
+    DRIVERS.forEach(d=>{
+      const col=d.status==='on_trip'?'#F2A93B':d.status==='available'?'#2E8B57':'#9CA3AF';
+      const icon=L.divIcon({html:`<div style="width:36px;height:36px;border-radius:50%;background:${col};border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-family:Manrope,sans-serif;font-size:11px;font-weight:700;color:white;cursor:pointer">${d.initials}</div>`,className:'',iconSize:[36,36],iconAnchor:[18,18]});
+      const m=L.marker([d.lat,d.lng],{icon}).addTo(map).bindPopup(`<div style="font-family:Manrope,sans-serif;min-width:170px;padding:4px"><div style="font-weight:700;font-size:14px;margin-bottom:4px">${d.name}</div><div style="font-size:12px;color:#6B6B6B">${d.vehicle} · ${d.plate}</div><div style="margin-top:8px;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;background:${col}22;color:${col};font-size:11px;font-weight:700"><span style="width:6px;height:6px;border-radius:50%;background:${col};display:inline-block"></span>${d.status==='on_trip'?'On Trip':d.status==='available'?'Available':'Offline'}</div>${d.trip?`<div style="font-size:11px;color:#6B6B6B;margin-top:6px">Trip: ${d.trip}</div>`:''}<div style="font-size:11px;color:#6B6B6B;margin-top:2px">⭐ ${d.rating} · ${d.trips} trips</div></div>`,{maxWidth:200});
+      markers.current.push(m);
+    });
+    // Active route
+    L.polyline([[10.639,-61.512],[10.645,-61.485],[10.62,-61.42],[10.5954,-61.3375]],{color:'#F2A93B',weight:4,dashArray:'8,6',opacity:.8}).addTo(map);
+    L.circleMarker([10.639,-61.512],{radius:7,color:C.red,fillColor:C.red,fillOpacity:1}).addTo(map).bindTooltip('Pickup: Ariapita Ave',{direction:'top'});
+    L.circleMarker([10.5954,-61.3375],{radius:7,color:C.blue,fillColor:C.blue,fillOpacity:1}).addTo(map).bindTooltip('Drop-off: Piarco Airport',{direction:'top'});
+    return ()=>{if(leafMap.current){leafMap.current.remove();leafMap.current=null;}};
+  },[]);
+
+  const fly=d=>{setSelD(d);if(leafMap.current){leafMap.current.flyTo([d.lat,d.lng],13,{duration:1.2});const idx=DRIVERS.findIndex(x=>x.id===d.id);if(markers.current[idx])markers.current[idx].openPopup();}};
+  const sc=s=>s==='on_trip'?'#F2A93B':s==='available'?'#2E8B57':'#9CA3AF';
+
+  return <div style={{display:'flex',height:'100%',overflow:'hidden'}}>
+    <div style={{width:300,flexShrink:0,background:'#fff',borderRight:`1px solid ${C.border}`,display:'flex',flexDirection:'column',overflowY:'auto'}}>
+      <div style={{padding:'16px 18px',borderBottom:`1px solid ${C.border}`}}>
+        <div style={{fontSize:15,fontWeight:700}}>Active Drivers</div>
+        <div style={{fontSize:12,color:C.muted,marginTop:2}}>{DRIVERS.filter(d=>d.status!=='offline').length} online · {DRIVERS.filter(d=>d.status==='on_trip').length} on trip</div>
+      </div>
+      <div style={{padding:'8px 10px',borderBottom:`1px solid ${C.border}`,display:'flex',gap:14,flexWrap:'wrap'}}>
+        {[['#F2A93B','On Trip'],['#2E8B57','Available'],['#9CA3AF','Offline']].map(([col,lbl])=><div key={lbl} style={{display:'flex',alignItems:'center',gap:5,fontSize:11,color:C.muted}}><div style={{width:10,height:10,borderRadius:'50%',background:col}}/>{lbl}</div>)}
+      </div>
+      <div style={{flex:1,padding:'8px 10px',display:'flex',flexDirection:'column',gap:6}}>
+        {DRIVERS.map(d=>{
+          const isSel=selD?.id===d.id;
+          return <div key={d.id} onClick={()=>fly(d)} style={{padding:'12px',borderRadius:10,cursor:'pointer',background:isSel?`${C.red}08`:'#fff',border:`1px solid ${isSel?C.red:C.border}`,transition:'all .15s'}}
+            onMouseEnter={e=>{if(!isSel){e.currentTarget.style.background=C.light}}}
+            onMouseLeave={e=>{if(!isSel){e.currentTarget.style.background='#fff'}}}>
+            <div style={{display:'flex',alignItems:'center',gap:10}}>
+              <div style={{width:38,height:38,borderRadius:'50%',flexShrink:0,background:sc(d.status),display:'flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:700,color:'#fff'}}>{d.initials}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontWeight:700,fontSize:13}}>{d.name}</div>
+                <div style={{fontSize:11,color:C.muted,marginTop:1}}>{d.vehicle} · {d.plate}</div>
+                <div style={{marginTop:4}}><Badge status={d.status}/></div>
+              </div>
+              <div style={{textAlign:'right',flexShrink:0,fontSize:11,color:C.muted}}>⭐ {d.rating}<br/>{d.trips} trips</div>
+            </div>
+            {d.status==='on_trip'&&<div style={{marginTop:8,padding:'6px 8px',background:'#FEF3C7',borderRadius:6,fontSize:11,borderLeft:'3px solid #F2A93B'}}>
+              <div style={{fontWeight:700,color:'#92400E'}}>R-1045 · D. Hernandez</div>
+              <div style={{color:'#92400E',opacity:.8,marginTop:1}}>Woodbrook → Piarco Airport · ETA ~14 min</div>
+            </div>}
+          </div>;
+        })}
+      </div>
+      {selD?.status==='on_trip'&&<div style={{padding:'12px 14px',borderTop:`1px solid ${C.border}`}}>
+        <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>Share Tracking Link</div>
+        <div style={{background:C.light,borderRadius:8,padding:'8px 10px',fontSize:11,color:C.muted,marginBottom:8,fontFamily:'monospace'}}>rf.app/track/R-1045/abc123</div>
+        <Btn variant="whatsapp" size="sm" style={{width:'100%',justifyContent:'center'}} icon={WA_ICON}>Send to Client</Btn>
+      </div>}
+    </div>
+    <div style={{flex:1,position:'relative'}}>
+      <div ref={mapRef} style={{width:'100%',height:'100%'}}/>
+      <div style={{position:'absolute',top:14,right:14,zIndex:500,background:'rgba(255,255,255,.95)',borderRadius:10,padding:'10px 14px',boxShadow:'0 4px 16px rgba(0,0,0,.12)',fontSize:12,border:`1px solid ${C.border}`}}>
+        <div style={{fontWeight:700,marginBottom:6}}>Live Tracking</div>
+        <div style={{color:C.muted,display:'flex',alignItems:'center',gap:5}}><div style={{width:8,height:8,borderRadius:'50%',background:'#2E8B57',animation:'pulse 1.5s infinite'}}/> Real-time GPS · 4 drivers</div>
+        <div style={{color:C.muted,marginTop:4,fontSize:11}}>Trinidad & Tobago</div>
+        <div style={{marginTop:6,padding:'4px 8px',background:'#FEF3C7',borderRadius:6,fontSize:11,fontWeight:600,color:'#92400E'}}>1 trip in progress</div>
+      </div>
+      {typeof L==='undefined'&&<div style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',background:'#f0f4f8'}}><div style={{textAlign:'center',color:C.muted}}><div style={{fontSize:40,marginBottom:8}}>🗺️</div><div style={{fontWeight:700}}>Map loading…</div></div></div>}
+    </div>
+  </div>;
+}
+
+// ── CUSTOMER BOOKING WIZARD ─────────────────────────────────────
+const TRIP_TYPES_CARDS=[
+  {type:'Airport Transfer',icon:'✈️',desc:'Arrivals & departures with flight tracking'},
+  {type:'Point-to-Point',icon:'📍',desc:'Direct ride anywhere in T&T'},
+  {type:'Hourly / Multi-stop',icon:'🔄',desc:'Multiple stops or hourly booking'},
+  {type:'Event / Tour',icon:'🎉',desc:'Weddings, parties, conferences & tours'},
+];
+const VEHICLE_CARDS=[
+  {type:'Sedan',cap:'Up to 4 passengers',icon:'🚗',note:'Executive travel, airport runs'},
+  {type:'SUV',cap:'4–6 passengers',icon:'🚙',note:'Standard & large models'},
+  {type:'Mini-Bus',cap:'8–15 passengers',icon:'🚐',note:'Group outings & events'},
+  {type:'25 Seater Bus',cap:'Up to 25 passengers',icon:'🚌',note:'Weddings, corporate functions'},
+  {type:'Boat',cap:'8 or 20 passengers',icon:'⛵',note:'Private sea excursions'},
+];
+
+function BookingWizard({onBack}) {
+  const [step,setStep]=useState(1);
+  const [form,setForm]=useState({tripType:'',pickup:'',dropoff:'',date:'',time:'',pax:1,luggage:0,vehicle:'',name:'',phone:'',email:'',notes:''});
+  const [pSugg,setPSugg]=useState([]);
+  const [dSugg,setDSugg]=useState([]);
+  const [submitted,setSubmitted]=useState(false);
+  const mapRef=useRef(null);
+  const mapInst=useRef(null);
+  const dMarker=useRef(null);
+  const f=(k,v)=>setForm(p=>({...p,[k]:v}));
+  const sugg=(v,set)=>set(v.length>1?TT_ADDRS.filter(a=>a.toLowerCase().includes(v.toLowerCase())).slice(0,5):[]);
+  const TOTAL=6;
+
+  useEffect(()=>{
+    if(step!==2||!mapRef.current||mapInst.current||typeof L==='undefined') return;
+    const map=L.map(mapRef.current,{zoomControl:false,attributionControl:false}).setView([10.6918,-61.2225],11);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    mapInst.current=map;
+    const redIcon=L.divIcon({html:`<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#C8102E;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.3);transform:rotate(-45deg)"></div>`,className:'',iconSize:[26,26],iconAnchor:[13,26]});
+    const pm=L.marker([10.6918,-61.2225],{draggable:true,icon:redIcon}).addTo(map);
+    pm.on('dragend',e=>{const p=e.target.getLatLng();f('pickup',`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} (pin)`);});
+    map.on('click',e=>{
+      const blueIcon=L.divIcon({html:`<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#3B82F6;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.3);transform:rotate(-45deg)"></div>`,className:'',iconSize:[26,26],iconAnchor:[13,26]});
+      if(dMarker.current) map.removeLayer(dMarker.current);
+      const dm=L.marker([e.latlng.lat,e.latlng.lng],{draggable:true,icon:blueIcon}).addTo(map);
+      dMarker.current=dm; f('dropoff',`${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)} (pin)`);
+    });
+    return ()=>{if(mapInst.current){mapInst.current.remove();mapInst.current=null;}};
+  },[step]);
+
+  const IS={width:'100%',padding:'13px 14px',border:`1.5px solid ${C.border}`,borderRadius:12,fontSize:15,fontFamily:'Manrope,sans-serif',boxSizing:'border-box'};
+  const LS={fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:6,display:'block'};
+  const ttBadge=<span style={{background:'#EEF9F0',color:'#065F46',fontSize:10,padding:'2px 6px',borderRadius:4,fontWeight:700,marginLeft:6}}>🇹🇹 TT only</span>;
+
+  if(submitted) return <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:28,textAlign:'center'}}>
+    <div style={{width:72,height:72,borderRadius:'50%',background:'#D1FAE5',display:'flex',alignItems:'center',justifyContent:'center',marginBottom:16}}><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#2E8B57" strokeWidth="2.5"><polyline points="20,6 9,17 4,12"/></svg></div>
+    <div style={{fontSize:20,fontWeight:800,marginBottom:8}}>Request Submitted!</div>
+    <div style={{fontSize:14,color:C.muted,marginBottom:20,lineHeight:1.5}}>We've received your request.<br/>Your quote will arrive via WhatsApp shortly.</div>
+    <div style={{background:'#F0FDF4',border:'1px solid #BBF7D0',borderRadius:12,padding:'12px 16px',width:'100%',marginBottom:20,textAlign:'left'}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.562 4.117 1.539 5.849L.057 23.882l6.198-1.626A11.93 11.93 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg><span style={{fontWeight:700,color:'#065F46',fontSize:13}}>Confirmation sent via WhatsApp</span></div>
+      <div style={{fontSize:12,color:'#065F46'}}>Reference: <strong>Q-2028</strong></div>
+    </div>
+    <button onClick={()=>{setSubmitted(false);setStep(1);setForm({tripType:'',pickup:'',dropoff:'',date:'',time:'',pax:1,luggage:0,vehicle:'',name:'',phone:'',email:'',notes:''});}} style={{background:'none',border:'none',color:C.red,fontSize:14,fontWeight:700,cursor:'pointer',fontFamily:'Manrope,sans-serif'}}>Book another trip →</button>
+  </div>;
+
+  return <>
+    <div style={{background:C.dark,padding:'14px 20px 12px',flexShrink:0}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+        <div style={{width:28,height:28,background:C.red,borderRadius:6,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,fontWeight:800,color:'#fff'}}>RF</div>
+        <div style={{color:'#fff',fontSize:14,fontWeight:700}}>Ready Freddie</div>
+      </div>
+      <div style={{display:'flex',gap:3}}>
+        {Array.from({length:TOTAL}).map((_,i)=><div key={i} style={{flex:1,height:3,borderRadius:2,background:i<step?C.red:'rgba(255,255,255,.2)',transition:'background .3s'}}/>)}
+      </div>
+      <div style={{color:'rgba(255,255,255,.5)',fontSize:11,marginTop:6}}>Step {step} of {TOTAL}</div>
+    </div>
+    <div style={{flex:1,overflowY:'auto',padding:'20px 18px',display:'flex',flexDirection:'column',gap:14}}>
+      {step===1&&<>
+        <div style={{fontSize:20,fontWeight:800}}>What type of trip?</div>
+        {TRIP_TYPES_CARDS.map(c=><div key={c.type} onClick={()=>f('tripType',c.type)} style={{padding:'14px 16px',borderRadius:14,cursor:'pointer',border:`2px solid ${form.tripType===c.type?C.red:C.border}`,background:form.tripType===c.type?`${C.red}08`:'#fff',display:'flex',alignItems:'center',gap:14,transition:'all .15s'}}>
+          <span style={{fontSize:28}}>{c.icon}</span>
+          <div style={{flex:1}}><div style={{fontWeight:700,fontSize:15}}>{c.type}</div><div style={{fontSize:12,color:C.muted,marginTop:2}}>{c.desc}</div></div>
+          {form.tripType===c.type&&<div style={{width:20,height:20,borderRadius:'50%',background:C.red,display:'flex',alignItems:'center',justifyContent:'center'}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3"><polyline points="20,6 9,17 4,12"/></svg></div>}
+        </div>)}
+      </>}
+      {step===2&&<>
+        <div style={{fontSize:20,fontWeight:800}}>Where to?</div>
+        <div style={{background:'#EEF9F0',border:'1.5px solid #BBF7D0',borderRadius:10,padding:'8px 12px',display:'flex',alignItems:'center',gap:7,fontSize:12,color:'#065F46',fontWeight:600}}>🇹🇹 Addresses restricted to Trinidad & Tobago only</div>
+        {/* Pickup */}
+        <div>
+          <label style={LS}>Pickup Location{ttBadge}</label>
+          <div style={{position:'relative'}}>
+            <div style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',width:10,height:10,borderRadius:'50%',background:C.red,zIndex:1}}/>
+            <input value={form.pickup} onChange={e=>{f('pickup',e.target.value);sugg(e.target.value,setPSugg)}} placeholder="Search address or drop pin on map…" style={{...IS,paddingLeft:30}}/>
+            {pSugg.length>0&&<div style={{position:'absolute',top:'100%',left:0,right:0,background:'#fff',border:`1px solid ${C.border}`,borderRadius:10,boxShadow:'0 8px 24px rgba(0,0,0,.1)',zIndex:200,marginTop:4}}>
+              {pSugg.map(a=><div key={a} onClick={()=>{f('pickup',a);setPSugg([])}} style={{padding:'11px 14px',fontSize:13,cursor:'pointer',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',gap:8}} onMouseEnter={e=>e.currentTarget.style.background=C.light} onMouseLeave={e=>e.currentTarget.style.background='#fff'}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={C.red} strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>{a}</div>)}
+            </div>}
+          </div>
+        </div>
+        {/* Dropoff */}
+        <div>
+          <label style={LS}>Drop-off Location{ttBadge}</label>
+          <div style={{position:'relative'}}>
+            <div style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',width:10,height:10,borderRadius:'50%',background:C.blue,zIndex:1}}/>
+            <input value={form.dropoff} onChange={e=>{f('dropoff',e.target.value);sugg(e.target.value,setDSugg)}} placeholder="Search address or tap map…" style={{...IS,paddingLeft:30}}/>
+            {dSugg.length>0&&<div style={{position:'absolute',top:'100%',left:0,right:0,background:'#fff',border:`1px solid ${C.border}`,borderRadius:10,boxShadow:'0 8px 24px rgba(0,0,0,.1)',zIndex:200,marginTop:4}}>
+              {dSugg.map(a=><div key={a} onClick={()=>{f('dropoff',a);setDSugg([])}} style={{padding:'11px 14px',fontSize:13,cursor:'pointer',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',gap:8}} onMouseEnter={e=>e.currentTarget.style.background=C.light} onMouseLeave={e=>e.currentTarget.style.background='#fff'}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={C.blue} strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>{a}</div>)}
+            </div>}
+          </div>
+        </div>
+        <div>
+          <label style={{...LS,display:'flex',alignItems:'center',gap:6}}>Drop a Pin <span style={{background:'#EEF9F0',color:'#065F46',fontSize:10,padding:'2px 6px',borderRadius:4,fontWeight:600}}>drag or tap map</span></label>
+          <div ref={mapRef} style={{height:200,borderRadius:12,overflow:'hidden',border:`1px solid ${C.border}`}}/>
+          {typeof L==='undefined'&&<div style={{height:200,borderRadius:12,background:'#E8F4E8',display:'flex',alignItems:'center',justifyContent:'center',border:`1px solid ${C.border}`,flexDirection:'column',gap:6,marginTop:-200}}><span style={{fontSize:24}}>🗺️</span><span style={{fontSize:12,color:C.muted,fontWeight:600}}>Map · Leaflet / OpenStreetMap · TT only</span></div>}
+          {(form.pickup||form.dropoff)&&<div style={{marginTop:8,padding:'8px 12px',background:C.light,borderRadius:8,fontSize:12}}>
+            {form.pickup&&<div><span style={{color:C.red}}>● </span><strong>Pickup:</strong> {form.pickup}</div>}
+            {form.dropoff&&<div style={{marginTop:2}}><span style={{color:C.blue}}>● </span><strong>Drop-off:</strong> {form.dropoff}</div>}
+          </div>}
+        </div>
+      </>}
+      {step===3&&<>
+        <div style={{fontSize:20,fontWeight:800}}>When & How Many?</div>
+        <div><label style={LS}>Date</label><input type="date" value={form.date} onChange={e=>f('date',e.target.value)} style={IS}/></div>
+        <div><label style={LS}>Pickup Time</label><input type="time" value={form.time} onChange={e=>f('time',e.target.value)} style={IS}/></div>
+        <div><label style={LS}>Passengers</label>
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <button onClick={()=>f('pax',Math.max(1,form.pax-1))} style={{width:44,height:44,borderRadius:'50%',border:`1.5px solid ${C.border}`,background:'#fff',fontSize:20,cursor:'pointer'}}>−</button>
+            <span style={{fontSize:22,fontWeight:800,minWidth:32,textAlign:'center'}}>{form.pax}</span>
+            <button onClick={()=>f('pax',form.pax+1)} style={{width:44,height:44,borderRadius:'50%',border:`1.5px solid ${C.border}`,background:'#fff',fontSize:20,cursor:'pointer'}}>+</button>
+          </div>
+        </div>
+        <div><label style={LS}>Luggage bags</label>
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <button onClick={()=>f('luggage',Math.max(0,form.luggage-1))} style={{width:44,height:44,borderRadius:'50%',border:`1.5px solid ${C.border}`,background:'#fff',fontSize:20,cursor:'pointer'}}>−</button>
+            <span style={{fontSize:22,fontWeight:800,minWidth:32,textAlign:'center'}}>{form.luggage}</span>
+            <button onClick={()=>f('luggage',form.luggage+1)} style={{width:44,height:44,borderRadius:'50%',border:`1.5px solid ${C.border}`,background:'#fff',fontSize:20,cursor:'pointer'}}>+</button>
+          </div>
+        </div>
+      </>}
+      {step===4&&<>
+        <div style={{fontSize:20,fontWeight:800}}>Choose a Vehicle</div>
+        {VEHICLE_CARDS.map(v=><div key={v.type} onClick={()=>f('vehicle',v.type)} style={{padding:'14px 16px',borderRadius:14,cursor:'pointer',border:`2px solid ${form.vehicle===v.type?C.red:C.border}`,background:form.vehicle===v.type?`${C.red}08`:'#fff',display:'flex',alignItems:'center',gap:14,transition:'all .15s'}}>
+          <span style={{fontSize:28}}>{v.icon}</span>
+          <div style={{flex:1}}><div style={{fontWeight:700,fontSize:15}}>{v.type}</div><div style={{fontSize:12,color:C.muted,marginTop:1}}>{v.cap}</div><div style={{fontSize:11,color:C.muted,marginTop:1}}>{v.note}</div></div>
+          {form.vehicle===v.type&&<div style={{width:20,height:20,borderRadius:'50%',background:C.red,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3"><polyline points="20,6 9,17 4,12"/></svg></div>}
+        </div>)}
+      </>}
+      {step===5&&<>
+        <div style={{fontSize:20,fontWeight:800}}>Your Details</div>
+        <div><label style={LS}>Full Name</label><input value={form.name} onChange={e=>f('name',e.target.value)} placeholder="Marcus Williams" style={IS}/></div>
+        <div>
+          <label style={{...LS,display:'flex',alignItems:'center',gap:6}}>WhatsApp Number <span style={{background:'#D9F4E5',color:'#065F46',fontSize:10,padding:'1px 5px',borderRadius:4,fontWeight:700}}>Primary</span></label>
+          <div style={{position:'relative'}}>
+            <span style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',display:'flex',alignItems:'center'}}><svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.562 4.117 1.539 5.849L.057 23.882l6.198-1.626A11.93 11.93 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg></span>
+            <input value={form.phone} onChange={e=>f('phone',e.target.value)} placeholder="+1 868 …" style={{...IS,paddingLeft:36}}/>
+          </div>
+        </div>
+        <div><label style={LS}>Email (optional)</label><input type="email" value={form.email} onChange={e=>f('email',e.target.value)} placeholder="you@example.com" style={IS}/></div>
+        <div><label style={LS}>Notes for driver</label><textarea value={form.notes} onChange={e=>f('notes',e.target.value)} placeholder="Flight number, special needs…" rows={3} style={{...IS,resize:'none'}}/></div>
+      </>}
+      {step===6&&<>
+        <div style={{fontSize:20,fontWeight:800}}>Review & Submit</div>
+        <div style={{background:C.light,borderRadius:14,overflow:'hidden',border:`1px solid ${C.border}`}}>
+          {[['Trip Type',form.tripType||'—'],['Pickup',form.pickup||'—'],['Drop-off',form.dropoff||'—'],['Date & Time',form.date&&form.time?`${form.date} at ${form.time}`:'—'],['Passengers',form.pax],['Vehicle',form.vehicle||'—'],['Name',form.name||'—'],['WhatsApp',form.phone||'—']].map(([k,v],i)=><div key={k} style={{display:'flex',justifyContent:'space-between',padding:'10px 14px',borderBottom:i<7?`1px solid ${C.border}`:'none',fontSize:13}}>
+            <span style={{color:C.muted,fontWeight:600}}>{k}</span><span style={{fontWeight:700,textAlign:'right',maxWidth:200,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{v}</span>
+          </div>)}
+        </div>
+        <div style={{background:'#FEF3C7',borderRadius:10,padding:'10px 14px',fontSize:12,color:'#92400E',display:'flex',gap:8}}>
+          <span style={{fontSize:16}}>💬</span><span>Our team will send you a price quote via <strong>WhatsApp</strong> within minutes.</span>
+        </div>
+      </>}
+    </div>
+    <div style={{padding:'12px 18px',borderTop:`1px solid ${C.border}`,display:'flex',gap:10,flexShrink:0,background:'#fff'}}>
+      {step>1&&<button onClick={()=>setStep(s=>s-1)} style={{flex:1,padding:'14px',border:`1.5px solid ${C.border}`,borderRadius:14,background:'#fff',fontFamily:'Manrope,sans-serif',fontSize:15,fontWeight:700,cursor:'pointer'}}>← Back</button>}
+      <button onClick={()=>{if(step<TOTAL)setStep(s=>s+1);else setSubmitted(true)}} disabled={step===1&&!form.tripType} style={{flex:2,padding:'14px',border:'none',borderRadius:14,background:step===1&&!form.tripType?'#E5E5E7':C.red,color:step===1&&!form.tripType?C.muted:'#fff',fontFamily:'Manrope,sans-serif',fontSize:15,fontWeight:800,cursor:'pointer'}}>
+        {step===TOTAL?'Submit Request':'Continue →'}
+      </button>
+    </div>
+  </>;
+}
+
+// ── CUSTOMER QUOTE ACCEPT ───────────────────────────────────────
+function QuoteAccept() {
+  const [pay,setPay]=useState('');
+  const [acc,setAcc]=useState(null);
+  if(acc===true) return <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:28,textAlign:'center'}}>
+    <div style={{width:72,height:72,borderRadius:'50%',background:'#D1FAE5',display:'flex',alignItems:'center',justifyContent:'center',marginBottom:16}}><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#2E8B57" strokeWidth="2.5"><polyline points="20,6 9,17 4,12"/></svg></div>
+    <div style={{fontSize:20,fontWeight:800}}>Booking Confirmed!</div>
+    <div style={{fontSize:13,color:C.muted,marginTop:8,marginBottom:20,lineHeight:1.6}}>Your driver details and tracking link will arrive via WhatsApp before your trip.</div>
+    <div style={{background:'#EEF9F0',border:'1px solid #BBF7D0',borderRadius:12,padding:14,width:'100%',textAlign:'left'}}>
+      <div style={{fontWeight:700,marginBottom:6,color:'#065F46'}}>Reservation R-1048</div>
+      <div style={{fontSize:12,color:'#065F46'}}>✈️ Airport Transfer · Apr 28, 14:30</div>
+      <div style={{fontSize:12,color:'#065F46',marginTop:2}}>📍 Piarco Airport → Maraval Road</div>
+      <div style={{fontSize:12,color:'#065F46',marginTop:2}}>💰 TTD $220 {pay==='wipay'?'(Card via WiPay)':pay==='bank'?'(Bank Transfer)':''}</div>
+    </div>
+  </div>;
+  if(acc===false) return <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:28,textAlign:'center'}}>
+    <div style={{fontSize:40,marginBottom:12}}>😔</div>
+    <div style={{fontSize:18,fontWeight:800}}>Quote Declined</div>
+    <div style={{fontSize:13,color:C.muted,marginTop:8}}>We've noted your decline. Reach out via WhatsApp for a revised quote.</div>
+    <button onClick={()=>setAcc(null)} style={{marginTop:20,background:'none',border:'none',color:C.red,fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:'Manrope,sans-serif'}}>← View Quote Again</button>
+  </div>;
+
+  const payOpts=[
+    {id:'wipay',icon:<div style={{width:36,height:36,background:'#1A4B8C',borderRadius:8,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><span style={{color:'#fff',fontSize:10,fontWeight:900}}>Wi<span style={{color:'#F2A93B'}}>Pay</span></span></div>,title:'Credit / Debit Card',sub:"Powered by WiPay · Caribbean's local payment gateway"},
+    {id:'bank',icon:<div style={{width:36,height:36,background:'#065F46',borderRadius:8,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>,title:'Bank Transfer',sub:'Local bank transfer · Confirmed manually by admin'},
+    {id:'later',icon:<div style={{width:36,height:36,background:'#7C3AED',borderRadius:8,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg></div>,title:'Pay Later (Post-trip)',sub:'For corporate & regular clients only'},
+  ];
+
+  return <>
+    <div style={{background:C.dark,padding:'16px 20px',flexShrink:0}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><div style={{width:28,height:28,background:C.red,borderRadius:6,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,fontWeight:800,color:'#fff'}}>RF</div><div style={{color:'#fff',fontSize:14,fontWeight:700}}>Ready Freddie</div></div>
+      <div style={{color:'rgba(255,255,255,.6)',fontSize:12}}>Your Quote is Ready</div>
+    </div>
+    <div style={{flex:1,overflowY:'auto',padding:'18px 18px 8px'}}>
+      <div style={{background:`linear-gradient(135deg,${C.red},${C.redDark})`,borderRadius:18,padding:'22px 20px',color:'#fff',marginBottom:16,textAlign:'center',position:'relative',overflow:'hidden'}}>
+        <div style={{position:'absolute',top:-20,right:-20,width:100,height:100,borderRadius:'50%',background:'rgba(255,255,255,.06)'}}/>
+        <div style={{fontSize:12,fontWeight:600,opacity:.8,marginBottom:6}}>QUOTE Q-2027</div>
+        <div style={{fontSize:44,fontWeight:900,lineHeight:1,letterSpacing:'-1px'}}>TTD $220</div>
+        <div style={{fontSize:12,opacity:.7,marginTop:6}}>All-inclusive · No hidden fees</div>
+        <div style={{marginTop:12,padding:'6px 10px',background:'rgba(255,255,255,.12)',borderRadius:8,display:'inline-block',fontSize:11,fontWeight:700}}>⏰ Expires in 23 hours</div>
+      </div>
+      <div style={{background:C.light,borderRadius:14,padding:14,marginBottom:14,border:`1px solid ${C.border}`}}>
+        <div style={{fontWeight:700,fontSize:14,marginBottom:10}}>Trip Details</div>
+        <div style={{fontSize:13,display:'flex',flexDirection:'column',gap:6}}>
+          <div style={{display:'flex',gap:8}}><span style={{width:8,height:8,borderRadius:'50%',background:C.red,marginTop:3,flexShrink:0}}/><div><div style={{fontSize:10,color:C.muted,fontWeight:700}}>PICKUP</div><div style={{fontWeight:600}}>Piarco Int'l Airport</div></div></div>
+          <div style={{width:1,height:12,background:C.border,marginLeft:3}}/>
+          <div style={{display:'flex',gap:8}}><span style={{width:8,height:8,borderRadius:'50%',background:C.blue,marginTop:3,flexShrink:0}}/><div><div style={{fontSize:10,color:C.muted,fontWeight:700}}>DROP-OFF</div><div style={{fontWeight:600}}>Maraval Road, Port of Spain</div></div></div>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginTop:12,paddingTop:10,borderTop:`1px solid ${C.border}`}}>
+          {[['📅 Date','Apr 28, 2026'],['🕐 Time','14:30'],['👥 Passengers','2'],['🚗 Vehicle','Sedan']].map(([k,v])=><div key={k} style={{fontSize:12}}><div style={{color:C.muted}}>{k}</div><div style={{fontWeight:700,marginTop:2}}>{v}</div></div>)}
+        </div>
+      </div>
+      <div style={{marginBottom:14}}>
+        <div style={{fontWeight:700,fontSize:14,marginBottom:10}}>Payment Method</div>
+        <div style={{display:'flex',flexDirection:'column',gap:8}}>
+          {payOpts.map(o=><div key={o.id} onClick={()=>setPay(o.id)} style={{padding:'12px 14px',borderRadius:12,cursor:'pointer',border:`2px solid ${pay===o.id?C.red:C.border}`,background:pay===o.id?`${C.red}06`:'#fff',display:'flex',alignItems:'center',gap:12,transition:'all .15s'}}>
+            {o.icon}<div style={{flex:1}}><div style={{fontWeight:700,fontSize:13}}>{o.title}</div><div style={{fontSize:11,color:C.muted,marginTop:1}}>{o.sub}</div></div>
+            {pay===o.id&&<div style={{width:18,height:18,borderRadius:'50%',background:C.red,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3"><polyline points="20,6 9,17 4,12"/></svg></div>}
+          </div>)}
+        </div>
+      </div>
+    </div>
+    <div style={{padding:'12px 18px 16px',borderTop:`1px solid ${C.border}`,display:'flex',flexDirection:'column',gap:8,flexShrink:0,background:'#fff'}}>
+      <button onClick={()=>setAcc(true)} disabled={!pay} style={{padding:'15px',border:'none',borderRadius:14,background:pay?C.red:'#E5E5E7',color:pay?'#fff':C.muted,fontFamily:'Manrope,sans-serif',fontSize:16,fontWeight:800,cursor:pay?'pointer':'not-allowed'}}>✓ Accept Quote · TTD $220</button>
+      <button onClick={()=>setAcc(false)} style={{padding:'13px',border:`1.5px solid ${C.border}`,borderRadius:14,background:'#fff',fontFamily:'Manrope,sans-serif',fontSize:14,fontWeight:700,cursor:'pointer',color:C.muted}}>Decline</button>
+    </div>
+  </>;
+}
+
+// Phone frame wrapper
+function PhoneFrame({children,title,onBack}) {
+  return <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',background:'#E2E8F0',padding:32}}>
+    <div style={{marginBottom:14,display:'flex',alignItems:'center',gap:12}}>
+      <button onClick={onBack} style={{background:'none',border:`1px solid rgba(0,0,0,.15)`,borderRadius:8,padding:'6px 14px',cursor:'pointer',fontFamily:'Manrope,sans-serif',fontSize:12,fontWeight:600,color:'#555',display:'flex',alignItems:'center',gap:6}}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>Back to Admin
+      </button>
+      <span style={{fontSize:12,color:'#888',fontFamily:'Manrope,sans-serif'}}>📱 Mobile Customer View — {title}</span>
+    </div>
+    <div style={{width:390,background:'#111',borderRadius:48,padding:'14px 10px',boxShadow:'0 32px 80px rgba(0,0,0,.35),0 0 0 2px #333',position:'relative'}}>
+      <div style={{position:'absolute',top:14,left:'50%',transform:'translateX(-50%)',width:120,height:28,background:'#111',borderRadius:20,zIndex:10,display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+        <div style={{width:8,height:8,borderRadius:'50%',background:'#333'}}/><div style={{width:60,height:10,borderRadius:10,background:'#222'}}/>
+      </div>
+      <div style={{background:'#fff',borderRadius:38,overflow:'hidden',height:780,position:'relative',display:'flex',flexDirection:'column'}}>
+        <div style={{height:44,background:'#fff',display:'flex',alignItems:'flex-end',justifyContent:'space-between',padding:'0 24px 6px',flexShrink:0,zIndex:5}}>
+          <span style={{fontSize:12,fontWeight:700}}>9:41</span>
+          <div style={{display:'flex',gap:5,alignItems:'center'}}>
+            <svg width="14" height="10" viewBox="0 0 24 16" fill="#1A1A1A"><rect x="0" y="4" width="4" height="12" rx="1"/><rect x="6" y="2" width="4" height="14" rx="1"/><rect x="12" y="0" width="4" height="16" rx="1"/></svg>
+            <svg width="14" height="10" viewBox="0 0 24 16" fill="#1A1A1A"><path d="M12 0C7.5 0 3.5 1.8.5 4.8L12 16 23.5 4.8C20.5 1.8 16.5 0 12 0z"/></svg>
+            <div style={{display:'flex',alignItems:'center',gap:1}}><div style={{width:22,height:11,border:'1.5px solid #1A1A1A',borderRadius:3,padding:1,display:'flex',alignItems:'center'}}><div style={{width:'80%',height:'100%',background:'#2E8B57',borderRadius:1}}/></div></div>
+          </div>
+        </div>
+        <div style={{flex:1,overflowY:'auto',display:'flex',flexDirection:'column'}}>{children}</div>
+      </div>
+      <div style={{height:6,background:'#222',borderRadius:3,width:100,margin:'10px auto 2px'}}/>
+    </div>
+  </div>;
+}
+
+function Placeholder({title,icon}) {
+  return <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:40,gap:16,color:C.muted}}>
+    <div style={{width:64,height:64,background:C.light,borderRadius:16,display:'flex',alignItems:'center',justifyContent:'center',border:`1px solid ${C.border}`}}><NI type={icon} size={28}/></div>
+    <div style={{fontSize:18,fontWeight:700,color:C.text}}>{title}</div>
+    <div style={{fontSize:14,color:C.muted,maxWidth:320,textAlign:'center'}}>This module will be implemented in Phase 1 of the Ready Freddie TMS build.</div>
+    <div style={{display:'flex',gap:8,alignItems:'center',background:'#FEF3C7',padding:'8px 16px',borderRadius:8,fontSize:12,color:'#92400E',fontWeight:600}}>🚧 Coming in Phase 1 MVP</div>
+  </div>;
+}
+
+// ── APP ROOT ─────────────────────────────────────────────────────
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "density": "comfortable",
+  "accentColor": "#C8102E"
+}/*EDITMODE-END*/;
+
+const TOP_TITLES={
+  dashboard:{title:'Dashboard',subtitle:'Mon, April 27, 2026'},
+  quotes:{title:'Quotes',subtitle:'Manage quote requests & pricing'},
+  reservations:{title:'Reservations & Dispatch',subtitle:'Confirmed bookings · driver assignment'},
+  tracking:{title:'Driver Tracking',subtitle:'Live GPS — Trinidad & Tobago'},
+  drivers:{title:'Drivers',subtitle:'Manage your driver roster'},
+  vehicles:{title:'Vehicles',subtitle:'Fleet registry'},
+  customers:{title:'Customers',subtitle:'CRM & booking history'},
+  finance:{title:'Finance',subtitle:'Invoices, payments & QuickBooks sync'},
+  settings:{title:'Settings',subtitle:'Platform configuration'},
+};
+
+function App() {
+  const [cur,setCur]=useState('dashboard');
+  const [tweaks,setTweaks]=useState(TWEAK_DEFAULTS);
+  const [tweakVis,setTweakVis]=useState(false);
+
+  useEffect(()=>{
+    const h=e=>{
+      if(e.data?.type==='__activate_edit_mode') setTweakVis(true);
+      if(e.data?.type==='__deactivate_edit_mode') setTweakVis(false);
+    };
+    window.addEventListener('message',h);
+    window.parent.postMessage({type:'__edit_mode_available'},'*');
+    return ()=>window.removeEventListener('message',h);
+  },[]);
+
+  const setTweak=(k,v)=>{const n={...tweaks,[k]:v};setTweaks(n);window.parent.postMessage({type:'__edit_mode_set_keys',edits:{[k]:v}},'*');};
+  const isCustomer=cur==='customer-booking'||cur==='customer-quote';
+
+  const screens={
+    dashboard:<Dashboard go={setCur}/>,
+    quotes:<Quotes/>,
+    reservations:<Reservations/>,
+    tracking:<Tracking/>,
+    drivers:<Placeholder title="Drivers" icon="users"/>,
+    vehicles:<Placeholder title="Vehicles" icon="car"/>,
+    customers:<Placeholder title="Customers" icon="user"/>,
+    finance:<Placeholder title="Finance" icon="dollar"/>,
+    settings:<Placeholder title="Settings" icon="settings"/>,
+  };
+
+  return <div style={{display:'flex',height:'100vh',overflow:'hidden',fontFamily:'Manrope,sans-serif',background:C.light}}>
+    <Sidebar cur={cur} go={setCur}/>
+    <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',minWidth:0}}>
+      {!isCustomer&&TOP_TITLES[cur]&&<TopBar title={TOP_TITLES[cur].title} subtitle={TOP_TITLES[cur].subtitle}
+        actions={cur==='quotes'?<Btn size="sm" icon={<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14"/></svg>}>New Quote</Btn>
+          :cur==='dashboard'?<div style={{display:'flex',alignItems:'center',gap:6,background:'#D1FAE5',padding:'5px 12px',borderRadius:8,fontSize:12,color:'#065F46',fontWeight:700}}><div style={{width:7,height:7,borderRadius:'50%',background:'#2E8B57'}}/>3 drivers online</div>
+          :null}/>}
+      <div style={{flex:1,overflow:'auto',display:'flex',flexDirection:'column'}}>
+        {isCustomer
+          ?cur==='customer-booking'
+            ?<PhoneFrame onBack={()=>setCur('dashboard')} title="Booking Form"><BookingWizard/></PhoneFrame>
+            :<PhoneFrame onBack={()=>setCur('dashboard')} title="Quote Accept"><QuoteAccept/></PhoneFrame>
+          :(screens[cur]||<Placeholder title="Not found" icon="grid"/>)}
+      </div>
+    </div>
+    {/* FAB quick-links on dashboard */}
+    {cur==='dashboard'&&<div style={{position:'fixed',bottom:24,right:24,display:'flex',flexDirection:'column',gap:8,zIndex:100}}>
+      <button onClick={()=>setCur('customer-quote')} style={{background:C.gold,color:'#fff',border:'none',borderRadius:12,padding:'10px 16px',fontFamily:'Manrope,sans-serif',fontWeight:700,fontSize:13,cursor:'pointer',boxShadow:'0 4px 16px rgba(212,162,76,.4)',display:'flex',alignItems:'center',gap:7}}>📱 Preview: Quote Accept</button>
+      <button onClick={()=>setCur('customer-booking')} style={{background:C.red,color:'#fff',border:'none',borderRadius:12,padding:'10px 16px',fontFamily:'Manrope,sans-serif',fontWeight:700,fontSize:13,cursor:'pointer',boxShadow:'0 4px 16px rgba(200,16,46,.35)',display:'flex',alignItems:'center',gap:7}}>📱 Preview: Booking Form</button>
+    </div>}
+    {/* Tweaks */}
+    {tweakVis&&<div style={{position:'fixed',bottom:24,right:24,zIndex:2000,background:'#fff',border:`1px solid ${C.border}`,borderRadius:16,boxShadow:'0 8px 32px rgba(0,0,0,.15)',width:260,padding:16,fontFamily:'Manrope,sans-serif'}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
+        <span style={{fontWeight:800,fontSize:14}}>Tweaks</span>
+        <button onClick={()=>{setTweakVis(false);window.parent.postMessage({type:'__edit_mode_dismissed'},'*')}} style={{background:'none',border:'none',cursor:'pointer',color:C.muted,padding:4}}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div style={{marginBottom:14}}>
+        <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>UI Density</div>
+        <div style={{display:'flex',gap:6}}>
+          {['comfortable','compact'].map(d=><button key={d} onClick={()=>setTweak('density',d)} style={{flex:1,padding:'7px 0',borderRadius:8,border:`1.5px solid ${tweaks.density===d?C.red:C.border}`,background:tweaks.density===d?`${C.red}10`:'#fff',color:tweaks.density===d?C.red:C.muted,fontFamily:'Manrope,sans-serif',fontSize:12,fontWeight:700,cursor:'pointer',textTransform:'capitalize'}}>{d}</button>)}
+        </div>
+      </div>
+      <div style={{marginBottom:14}}>
+        <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>Sidebar Accent</div>
+        <div style={{display:'flex',gap:8}}>
+          {[['#C8102E','Brand Red'],['#D4A24C','Gold VIP'],['#1A4B8C','Navy']].map(([col,lbl])=><button key={col} onClick={()=>setTweak('accentColor',col)} title={lbl} style={{width:36,height:36,borderRadius:10,background:col,border:tweaks.accentColor===col?'3px solid #1A1A1A':'3px solid transparent',cursor:'pointer',transition:'border .15s'}}/>)}
+        </div>
+      </div>
+      <div>
+        <div style={{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:'.05em',marginBottom:8}}>Quick Navigate</div>
+        {['dashboard','quotes','reservations','tracking','customer-booking','customer-quote'].map(s=><button key={s} onClick={()=>setCur(s)} style={{width:'100%',background:cur===s?C.light:'none',border:'none',borderRadius:6,padding:'6px 10px',textAlign:'left',cursor:'pointer',fontFamily:'Manrope,sans-serif',fontSize:13,fontWeight:cur===s?700:500,color:cur===s?C.text:C.muted,textTransform:'capitalize'}}>{s.replace('-',' ')}</button>)}
+      </div>
+    </div>}
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
